@@ -7,7 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/shared.css">
 <style>
+
 :root{
   --bg:#e8eeef; --panel:#f6f9f9; --ink:#12242b; --muted:#566b72;
   --line:#c5d2d5; --accent:#1d6b74; --air:#d8402a; --on-accent:#fff;
@@ -18,19 +20,10 @@ body.dark,html[data-theme="dark"]{
   --bg:#0c181d; --panel:#122229; --ink:#e6f0f1; --muted:#8fa6ad;
   --line:#23383f; --accent:#4fc1cc; --air:#ff6a52; --on-accent:#0c181d;
 }
-*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.6 var(--body);transition:background .3s,color .3s}
-a{color:inherit}
-:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-
-.wrap{max-width:760px;margin:0 auto;padding:0 1.25rem}
 
 /* En-tête */
 .top{display:flex;justify-content:space-between;align-items:center;padding:1.5rem 0}
-.logo{font:800 1.5rem var(--display);letter-spacing:-.02em;text-decoration:none}
-.logo span{color:var(--accent)}
-.theme{font:500 .875rem var(--body);cursor:pointer;padding:.5rem .9rem;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
-.theme:hover{border-color:var(--accent)}
 
 .hero{padding:2.5rem 0 2rem}
 .hero h1{font:800 clamp(2.4rem,7vw,4rem)/1.02 var(--display);letter-spacing:-.03em;margin:0 0 1rem;max-width:12ch}
@@ -60,8 +53,6 @@ audio{width:100%;display:block}
 .contact p{margin:.4rem 0}
 .contact strong{font-weight:600}
 
-footer{text-align:center;color:var(--muted);padding:1.5rem 0 3rem;font-size:.9rem}
-
 /* Publicités latérales */
 .pub{position:fixed;top:50%;transform:translateY(-50%);width:160px;max-height:500px;overflow:hidden;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
 .pub img{display:block;width:100%;cursor:pointer}
@@ -88,18 +79,11 @@ footer{text-align:center;color:var(--muted);padding:1.5rem 0 3rem;font-size:.9re
 
 /* Navigation commune */
 .site-nav{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:0 0 1.25rem;border-bottom:1px solid var(--line)}
-.site-nav a{display:inline-flex;align-items:center;padding:.45rem .8rem;border-radius:99px;color:var(--muted);font-size:.9rem;font-weight:600;text-decoration:none;transition:background .2s,color .2s}
-.site-nav a:hover,.site-nav a[aria-current="page"]{background:var(--panel);color:var(--ink)}
-.site-nav a[aria-current="page"]{box-shadow:inset 0 0 0 1px var(--line)}
 .stream-state{font-size:.9rem;color:var(--muted);min-height:1.5em;margin:.4rem 0}
+
 </style>
-<script>
-try {
-  if (localStorage.getItem("erlen-theme") === "dark") {
-    document.documentElement.dataset.theme = "dark";
-  }
-} catch (error) {}
-</script>
+<script src="assets/js/theme-init.js"></script>
+<script src="assets/js/programme-refresh.js"></script>
 </head>
 <body>
 
@@ -274,14 +258,28 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 /* Programme en cours */
-function chargerProgramme(){
-  [["programme1","programme1.txt"],["programme2","programme2.txt"]].forEach(([id,file])=>{
-    fetch(file).then(r=>r.text()).then(t=>{ document.getElementById(id).textContent = t; })
-      .catch(()=>{ document.getElementById(id).textContent = "Indisponible"; });
-  });
+async function chargerProgramme(){
+  const programmes = [["programme1","programme1.txt"],["programme2","programme2.txt"]];
+  await Promise.all(programmes.map(async ([id,file])=>{
+    const cible = document.getElementById(id);
+    if(!cible) return;
+    try{
+      const response = await fetch(file,{cache:"no-store"});
+      if(!response.ok) throw new Error("HTTP " + response.status);
+
+      const texte = (await response.text()).trim();
+
+      if(cible.isConnected){
+        cible.textContent = texte || "Aucun programme communiqué";
+      }
+    }catch(error){
+      if(cible.isConnected){
+        cible.textContent = "Programme temporairement indisponible.";
+      }
+    }
+  }));
 }
-chargerProgramme();
-setInterval(chargerProgramme,10000);
+startProgrammeRefresh(chargerProgramme);
 
 /* Détection d'une radio muette (lecteurs audio inchangés) */
 document.querySelectorAll(".station").forEach(station=>{
